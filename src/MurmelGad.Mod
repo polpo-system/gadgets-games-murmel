@@ -19,7 +19,7 @@ Date	: April 2000
 MODULE MurmelGad;
 
 IMPORT
-	SYSTEM, Oberon, Input, Display, Display3, Objects, Gadgets, Attributes,
+	Oberon, Input, Display, Display3, Objects, Gadgets, Attributes,
 	Pictures, Rembrandt, In, Out,
 	BTasks, SoundLS, Game1, Murmel;
 
@@ -146,7 +146,7 @@ VAR i, j: SHORTINT;
 
 PROCEDURE DrawField;
 BEGIN
-	IF i IN SYSTEM.VAL(SET,F.obj(Model).state.state[j]) THEN
+	IF Murmel.Occupied(F.obj(Model).state, i, j) THEN
 		IF F.selected & (i=F.xsel) & (j=F.ysel) THEN
 			Display3.Circle (Q, selC, Display.solid, xm, ym, RFULL, 1, {Display3.filled}, rep)
 		ELSE

@@ -16,7 +16,7 @@ Date	: April 2000
 MODULE Murmel;
 
 IMPORT
-	SYSTEM, Game1, Out;
+	Game1, Out;
 
 CONST
 	SIZE* =	7;
@@ -48,6 +48,20 @@ VAR
 	
 (* Utilities *)
 
+(* polpo: the bits of a row through arithmetic: SYSTEM.VAL(SET, row) read and wrote the four bytes
+   from the row on, which put the bit into another row on big-endian machines *)
+PROCEDURE Bit (c:CHAR; x:LONGINT): BOOLEAN;
+BEGIN	RETURN ODD(ASH(ORD(c), -x))
+END Bit;
+
+PROCEDURE SetBit (VAR c:CHAR; x:LONGINT);
+BEGIN	IF ~Bit(c, x) THEN c:= CHR(ORD(c) + ASH(1, x)) END
+END SetBit;
+
+PROCEDURE ClearBit (VAR c:CHAR; x:LONGINT);
+BEGIN	IF Bit(c, x) THEN c:= CHR(ORD(c) - ASH(1, x)) END
+END ClearBit;
+
 PROCEDURE ^ValidPos (x,y:INTEGER): BOOLEAN;
 
 
@@ -56,7 +70,7 @@ VAR x,y: SHORTINT;
 BEGIN
 	FOR x:=0 TO SIZE-1 DO
 		FOR y:=0 TO SIZE-1 DO
-			se[x,y]:= x IN SYSTEM.VAL(SET,s.state[y])
+			se[x,y]:= Bit(s.state[y], x)
 		END
 	END
 END ExpandState;
@@ -67,8 +81,8 @@ VAR x,y: SHORTINT;
 BEGIN
 	FOR x:=0 TO SIZE-1 DO
 		FOR y:=0 TO SIZE-1 DO
-			IF se[x,y] THEN INCL (SYSTEM.VAL(SET, s.state[y]), x)
-			ELSE EXCL (SYSTEM.VAL (SET, s.state[y]), x)
+			IF se[x,y] THEN SetBit(s.state[y], x)
+			ELSE ClearBit(s.state[y], x)
 			END
 		END
 	END
@@ -103,7 +117,7 @@ BEGIN
 	n:= 0;
 	FOR j:=0 TO SIZE-1 DO
 		FOR i:=0 TO SIZE-1 DO
-			IF i IN SYSTEM.VAL(SET,state.state[j]) THEN DEC(n) END
+			IF Bit(state.state[j], i) THEN DEC(n) END
 		END
 	END;
 	RETURN n
@@ -212,10 +226,10 @@ BEGIN
 	j:=0;
 	LOOP
 		FOR i:=2 TO 4 DO
-			IF i IN SYSTEM.VAL(SET,s2(State).state[j]) THEN
-				INCL (SYSTEM.VAL(SET,sh.state[j]), 6-i);
-				INCL (SYSTEM.VAL(SET,sb1.state[i]), j);
-				INCL (SYSTEM.VAL(SET,sb2.state[6-i]), 6-j)
+			IF Bit(s2(State).state[j], i) THEN
+				SetBit(sh.state[j], 6-i);
+				SetBit(sb1.state[i], j);
+				SetBit(sb2.state[6-i], 6-j)
 			END
 		END;
 		CASE j OF
@@ -227,10 +241,10 @@ BEGIN
 	END;
 	FOR j:=2 TO 4 DO
 		FOR i:=0 TO 6 DO
-			IF i IN SYSTEM.VAL(SET,s2(State).state[j]) THEN
-				INCL (SYSTEM.VAL(SET,sh.state[j]), 6-i);
-				INCL (SYSTEM.VAL(SET,sb1.state[i]), j);
-				INCL (SYSTEM.VAL(SET,sb2.state[6-i]), 6-j)
+			IF Bit(s2(State).state[j], i) THEN
+				SetBit(sh.state[j], 6-i);
+				SetBit(sb1.state[i], j);
+				SetBit(sb2.state[6-i], 6-j)
 			END
 		END
 	END
@@ -259,7 +273,7 @@ BEGIN
 	FOR y:= 6 TO 0 BY -1 DO
 		Out.Ln;	Out.String("   ");
 		FOR x:=0 TO 6 DO
-			IF x IN SYSTEM.VAL(SET,state.state[y]) THEN Out.Char("X") ELSE Out.Char("0") END;
+			IF Bit(state.state[y], x) THEN Out.Char("X") ELSE Out.Char("0") END;
 		END;
 	END;
 END Out;
@@ -307,17 +321,17 @@ END SetState;
 
 
 PROCEDURE Set* (s:State; x,y:INTEGER);
-BEGIN	INCL (SYSTEM.VAL (SET, s.state[y]), x)
+BEGIN	SetBit(s.state[y], x)
 END Set;
 
 
 PROCEDURE Delete* (s:State; x,y:INTEGER);
-BEGIN	EXCL (SYSTEM.VAL (SET, s.state[y]), x)
+BEGIN	ClearBit(s.state[y], x)
 END Delete;
 
 
 PROCEDURE Occupied* (s:State; x,y:INTEGER): BOOLEAN;
-BEGIN	RETURN x IN SYSTEM.VAL(SET,s.state[y])
+BEGIN	RETURN Bit(s.state[y], x)
 END Occupied;
 
 
