@@ -17,7 +17,7 @@ Datum         : Mai 2000
 MODULE SoundLS;
 
 IMPORT
-  SYSTEM, Oberon, Math, Texts, BTasks;
+  Oberon, Math, Texts, BTasks, Sound0;
 
 CONST
   SIL      = 0.0;    (* silence *)
@@ -36,7 +36,6 @@ TYPE
                 freq, len: INTEGER;             (* intern.counterval., tUnits *)
               END;
               (* min. len of 2 required, because 1 is subtracted for pause    *)
-  WORD      = ARRAY 2 OF CHAR;
 
 VAR
   timerActive-         : BOOLEAN;                (* semaphore, read-only!     *)
@@ -64,37 +63,74 @@ VAR
 
 (*                   H A R D W A R E   C O N T R O L
                      -------------------------------
+   polpo: no PC loudspeaker (its ports are not open to a Linux process): a square wave of the
+   same frequency goes to the sound device through Sound0, a piece at a time from the task pump;
+   the device is closed two seconds after the last tone.
 *)
 
-PROCEDURE InitTimer;
-CONST noiseMode=182;
-      timerPort2=43H;
+CONST
+  Rate = 8000;                                    (* samples per second *)
+  Amp = 6000;                                     (* of 32767 *)
+  Piece = 400;                                    (* samples written at a time *)
+  Idle = 2000;                                    (* ms without tones before the device is closed *)
+
+VAR
+  dev: Sound0.Device;
+  failed: BOOLEAN;                                (* the device could not be opened *)
+  hz, toneMs, left, at, lastUse: LONGINT;         (* frequency, length of the next tone, samples left, samples played *)
+  pcm: ARRAY 2 * Piece OF CHAR;
+  pumper: BTasks.BTask;
+
+PROCEDURE Pump (bt:Oberon.Task);
+VAR i, n, v: LONGINT;
 BEGIN
-  SYSTEM.PORTOUT (timerPort2, noiseMode);
+  IF dev = NIL THEN RETURN END;
+  IF left > 0 THEN
+    n:= left;   IF n > Piece THEN n:= Piece END;
+    i:= 0;
+    WHILE i < n DO
+      IF ODD((at + i) MOD Rate * 2 * hz DIV Rate) THEN v:= -Amp ELSE v:= Amp END;
+      pcm[2*i]:= CHR(v MOD 256);   pcm[2*i+1]:= CHR(v DIV 256 MOD 256);
+      INC(i)
+    END;
+    n:= Sound0.WriteSome(dev, pcm, 0, 2*n) DIV 2;
+    IF n < 0 THEN left:= 0 ELSE DEC(left, n);   INC(at, n) END;
+    lastUse:= Oberon.Time()
+  ELSIF Oberon.Time() - lastUse > Idle THEN
+    Sound0.Close(dev);   dev:= NIL;   BTasks.Remove(pumper)
+  END
+END Pump;
+
+PROCEDURE InitTimer;
+BEGIN
 END InitTimer;
 
 
 
-PROCEDURE SetFreq (f:WORD);
-CONST timerPort1 = 42H;
+PROCEDURE SetFreq (f:INTEGER);
+(* f: the divider of the timer of the PC, 1193180 Hz *)
+VAR counter: LONGINT;
 BEGIN
-  SYSTEM.PORTOUT (timerPort1, f[0]);
-  SYSTEM.PORTOUT (timerPort1, f[1]);
+  counter:= LONG(f) MOD 10000H;
+  IF counter > 1 THEN hz:= 1193180 DIV counter ELSE hz:= 0 END;
+  IF hz >= Rate DIV 2 THEN hz:= 0 END   (* above what Rate carries: silence *)
 END SetFreq;
 
 
 
 PROCEDURE switch (b:BOOLEAN);
-CONST loudspPort=61H;
-VAR   ctrl: LONGINT;
+(* on: a tone of toneMs ms *)
 BEGIN
-  SYSTEM.PORTIN (loudspPort, ctrl);
-  IF b THEN
-    ctrl:= SYSTEM.VAL(LONGINT,SYSTEM.VAL(SET,ctrl) + {0,1});
-  ELSE
-    ctrl:= SYSTEM.VAL(LONGINT,SYSTEM.VAL(SET,ctrl) - {0,1});
-  END;
-  SYSTEM.PORTOUT (loudspPort, ctrl);
+  IF b & (hz > 0) & ~failed THEN
+    IF dev = NIL THEN
+      IF ~Sound0.Open("", FALSE, Rate, 1, 16, dev) THEN failed:= TRUE;   RETURN END;
+      lastUse:= Oberon.Time();
+      BTasks.Install (Pump, "", 20, pumper)
+    END;
+    left:= Rate * toneMs DIV 1000;   IF left < 8 THEN left:= 8 END;
+    at:= 0;   Pump(pumper)
+  ELSIF ~b THEN left:= 0
+  END
 END switch;
 
 
@@ -107,9 +143,13 @@ END switch;
 PROCEDURE IntFreq (f:REAL): INTEGER;
 (* Converts frequency to internal representation as in Tone. *)
 CONST Counter  = 1193180.0;
+VAR v: LONGINT;
 BEGIN
   IF f=SIL THEN RETURN sil END;
-  RETURN SHORT(ENTIER(Counter/f+0.5));
+  v:= ENTIER(Counter/f+0.5);   (* polpo: the 16 bits of the divider as an INTEGER, below 20 Hz the largest *)
+  IF v > 0FFFFH THEN v:= 0FFFFH END;
+  IF v > MAX(INTEGER) THEN DEC(v, 10000H) END;
+  RETURN SHORT(v);
   (* VAL instead SHORT in order to enable values > MAX(INTEGER) *)
 END IntFreq;
 
@@ -153,11 +193,11 @@ END PlayTone;
 PROCEDURE Beep*;
 BEGIN
   (* handle semaphore *)
-  IF timerActive THEN HALT(500) END;
+  IF timerActive THEN HALT(100) END;
   timerActive:= TRUE;
   (* initialize timer *)
   InitTimer;
-  SetFreq (SYSTEM.VAL(WORD,beepFreq));
+  SetFreq (beepFreq);   toneMs:= beepLen;
   (* install task *)
   BTasks.Install (PlayTone, "", beepLen, beeper);
 END Beep;
@@ -261,7 +301,7 @@ BEGIN
       RETURN;
     END;
     IF mtone.freq#sil THEN
-      SetFreq (SYSTEM.VAL(WORD,mtone.freq));
+      SetFreq (mtone.freq);   toneMs:= LONG(mtone.len - 1) * aTUnit;
       switch(ON);
     END;
     INC(tc);
@@ -278,7 +318,7 @@ END PlayMelody;
 
 PROCEDURE Play*;
 BEGIN
-  IF timerActive THEN HALT(500) END;
+  IF timerActive THEN HALT(100) END;
   timerActive:= TRUE;
   mc:= 0;   tc:= 0;   NextTone(mtone);
   InitTimer;
@@ -297,7 +337,7 @@ END StopPlay;
 BEGIN
   CalcToneFreq;
   (* initialize beep parameters *)
-  NEW (beeper);	NEW(player);
+  NEW (beeper);	NEW(player);	NEW(pumper);
   beepFreq:= IntFreq(A4);   beepLen:=500;
   aTUnit:= 50;	repeat:=TRUE;
   COPY (cucaracha, ams);
