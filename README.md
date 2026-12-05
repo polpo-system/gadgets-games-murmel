@@ -31,14 +31,15 @@ position. `tools/Murmel.Tool` has the commands to click.
     src/Murmel.Mod                        the board and its moves
     src/Game1.Mod                         the search
     src/MurmelGad.Mod                     the board gadget and the commands of the panel
-    src/Lib.BTasks.Mod, Lib.SoundLS.Mod   the author's background tasks and tones
+    src/BTasks.Mod, SoundLS.Mod           the author's background tasks and tones
     share/Murmel.Panel, Murmel.Text       the panel and the notes
     tools/Murmel.Tool
     test/MurmelTest.Mod
 
 Murmel is by Frank Hrebabetzky (2000), in Contrib/hreba of ETH Oberon (`Murmel000717.Arc`, the same
 as `Murmel.Arc` there). The first commit has the files as they came out of the archive, the second
-the sources as plain text. It compiles with all eight of polpo's compilers and needs the packages
+the sources as plain text. The author's Lib.BTasks.Mod and Lib.SoundLS.Mod are named after their
+modules, as portia wants. It compiles with all eight of polpo's compilers and needs the packages
 gadgets, gadgets-rembrandt and sound.
 
 ## Changes for polpo
