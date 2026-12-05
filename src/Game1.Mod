@@ -30,13 +30,7 @@ TYPE
 	Move* =	POINTER TO MoveDesc;
 	MoveDesc* =	RECORD  END;		(* to be extended by client *)
 	
-	Node =	POINTER TO
-		RECORD
-			state:	State;
-			moves:	List;	(* list of moves to be analyzed *)
-			lastMove:	MoveEl;
-			parent:	Node;
-		END;	
+	Node =	POINTER TO NodeDesc;	(* polpo: declared after the types it uses, as the compilers but the one of x86 want *)
 
 	ListEl* =	POINTER TO ListElDesc;
 	ListElDesc* =	RECORD
@@ -50,6 +44,13 @@ TYPE
 	MoveElDesc* =	RECORD (ListElDesc)
 			move*:	Move;	(* allow client to browse a move list *)
 			result:	Node;	(* tree resulting from move *)
+		END;
+
+	NodeDesc =	RECORD
+			state:	State;
+			moves:	List;	(* list of moves to be analyzed *)
+			lastMove:	MoveEl;
+			parent:	Node;
 		END;
 
 	NodeEl =	POINTER TO
