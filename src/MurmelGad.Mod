@@ -268,6 +268,17 @@ BEGIN
 END MouseHandling;
 
 
+(* polpo: one click is one action: wait until the buttons are released *)
+PROCEDURE WaitRelease (VAR M:Oberon.InputMsg);
+VAR keys: SET;	X, Y: INTEGER;
+BEGIN
+	REPEAT
+		Input.Mouse (keys, X, Y);	Oberon.DrawCursor (Oberon.Mouse, Oberon.Arrow, X, Y)
+	UNTIL keys = {};
+	M.res:= 0
+END WaitRelease;
+
+
 PROCEDURE ViewerHandler (F:Objects.Object; VAR M:Objects.ObjMsg);
 VAR x, y, w, h: INTEGER;
 		Q:			Display3.Mask;
@@ -294,7 +305,8 @@ BEGIN
 						WITH M:Oberon.InputMsg DO
 							IF (M.id=Oberon.track) & Gadgets.InActiveArea(F,M) & (left IN M.keys) & (F.obj#NIL) THEN
 								Gadgets.MakeMask (F, x, y, M.dlink, Q);
-								MouseHandling (F, Q, M.X, M.Y, x, y, w, h)
+								MouseHandling (F, Q, M.X, M.Y, x, y, w, h);
+								WaitRelease (M)	(* polpo: the loop sends track messages while the button is held *)
 							ELSE Gadgets.framehandle (F, M)
 							END
 						END
