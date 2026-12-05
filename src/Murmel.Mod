@@ -48,6 +48,8 @@ VAR
 	
 (* Utilities *)
 
+PROCEDURE ^ValidPos (x,y:INTEGER): BOOLEAN;
+
 
 PROCEDURE ExpandState (s:State; VAR se:StateE);
 VAR x,y: SHORTINT;
@@ -93,7 +95,7 @@ BEGIN
 END MakeCopy;
 
 
-PROCEDURE (state:State) Value(): LONGINT;
+PROCEDURE (state:State) Value*(): LONGINT;
 (* minus no. of murmels *)
 VAR i, j: SHORTINT;
 		n: LONGINT;
@@ -144,12 +146,15 @@ END ExecuteMove;
 
 PROCEDURE (state:State) BuildOptions* (VAR list:Game1.List);
 VAR m: Move;
+	x, y: SHORTINT;	(* polpo: FOR counts with variables, not with fields *)
 
 PROCEDURE Loop;
 VAR mel: Game1.MoveEl;
 		mn: Move;
+		d: SHORTINT;
 BEGIN
-	FOR m.dir:=0 TO 3 DO
+	FOR d:=0 TO 3 DO
+		m.dir:= d;
 		IF state.MoveIsCorrect(m) THEN
 			NEW (mn);	mn.x:= m.x;	mn.y:= m.y;	mn.dir:= m.dir;
 			NEW (mel);	mel.move:= mn;
@@ -161,22 +166,22 @@ END Loop;
 BEGIN
 	state.BuildOptions^ (list);
 	NEW (m);
-	FOR m.y:=0 TO 1 DO
-		FOR m.x:=2 TO 4 DO Loop
+	FOR y:=0 TO 1 DO	m.y:= y;
+		FOR x:=2 TO 4 DO	m.x:= x;	Loop
 		END
 	END;
-	FOR m.y:=2 TO 4 DO
-		FOR m.x:=0 TO 6 DO Loop
+	FOR y:=2 TO 4 DO	m.y:= y;
+		FOR x:=0 TO 6 DO	m.x:= x;	Loop
 		END
 	END;
-	FOR m.y:=5 TO 6 DO
-		FOR m.x:=2 TO 4 DO Loop
+	FOR y:=5 TO 6 DO	m.y:= y;
+		FOR x:=2 TO 4 DO	m.x:= x;	Loop
 		END
 	END;
 END BuildOptions;
 
 
-PROCEDURE (s1:State) Equivalent (s2:Game1.State): BOOLEAN;
+PROCEDURE (s1:State) Equivalent* (s2:Game1.State): BOOLEAN;
 
 PROCEDURE ident (VAR sa,sb:State): BOOLEAN;
 (* sa^ = sb^ *)
